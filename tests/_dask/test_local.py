@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from hepflow.runtime.config import _runtime_execution_with_overrides
+from hepflow.runtime.config import runtime_execution_with_overrides
 
 from fasthep_distributed._dask._common import normalise_dask_config
 
@@ -57,7 +57,7 @@ def test_dask_local_uses_default_pool_workers_when_config_absent() -> None:
 
 
 def test_cli_workers_override_dask_config_workers() -> None:
-    execution = _runtime_execution_with_overrides(
+    execution = runtime_execution_with_overrides(
         {
             "backend": "dask",
             "strategy": "local",

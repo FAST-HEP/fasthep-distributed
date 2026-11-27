@@ -12,7 +12,7 @@ from hepflow.build_layout import BuildPaths
 from hepflow.compiler.profiles import load_profile_config
 from hepflow.model.plan import ExecutionPlan
 from hepflow.progress import ProgressReporter, ProgressUpdate
-from hepflow.runtime.config import _runtime_execution_with_overrides
+from hepflow.runtime.config import runtime_execution_with_overrides
 
 from fasthep_distributed._dask._common import DaskBackend
 from fasthep_distributed._dask._htcondor import (
@@ -790,7 +790,7 @@ def test_htcondor_preparation_progress_reports_failure_and_reraises(
 
 
 def test_cli_workers_override_htcondor_config_workers() -> None:
-    execution = _runtime_execution_with_overrides(
+    execution = runtime_execution_with_overrides(
         {
             "backend": "dask",
             "strategy": "htcondor",

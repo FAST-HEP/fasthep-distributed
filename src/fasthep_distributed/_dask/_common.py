@@ -4,7 +4,7 @@ import uuid
 from importlib import import_module
 from typing import Any
 
-from hepflow.backends.local import _store_outputs_summary
+from hepflow.backends.local import store_outputs_summary
 from hepflow.backends.model import BackendResult
 from hepflow.build_layout import BuildPaths
 from hepflow.model.plan import ExecutionNode, ExecutionPartition, ExecutionPlan
@@ -572,7 +572,7 @@ def build_dask_backend_result(
         "dashboard_link": dashboard_link,
         "npartitions": len(plan.partitions),
         "warnings": warnings,
-        "outputs": _store_outputs_summary(merged_value_store),
+        "outputs": store_outputs_summary(merged_value_store),
     }
     final_hook_manager.run_end(plan=plan, ctx=base_ctx, summary=summary)
     summary["hooks"] = _merge_hook_summaries(
