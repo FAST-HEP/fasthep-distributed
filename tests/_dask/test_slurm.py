@@ -9,7 +9,7 @@ from typing import Any, cast
 import pytest
 from hepflow.build_layout import BuildPaths
 from hepflow.model.plan import ExecutionPlan
-from hepflow.runtime.config import _runtime_execution_with_overrides
+from hepflow.runtime.config import runtime_execution_with_overrides
 
 from fasthep_distributed._dask._common import DaskBackend
 from fasthep_distributed._dask._slurm import (
@@ -281,7 +281,7 @@ def test_slurm_cluster_scales_workers_and_computes_tasks(
 
 
 def test_cli_workers_override_slurm_config_workers() -> None:
-    execution = _runtime_execution_with_overrides(
+    execution = runtime_execution_with_overrides(
         {
             "backend": "dask",
             "strategy": "slurm",
