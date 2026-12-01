@@ -114,10 +114,8 @@ class ClientPersistence:
         )
         if products is None:
             return None
-        from hepflow.runtime.boundary import boundary_products_to_value_store  # noqa: PLC0415
-
         return {
-            "value_store": boundary_products_to_value_store(products),
+            "value_store": {product.key(): product.value for product in products},
             "warnings": [],
             "hooks": {"enabled": []},
             "provenance_operations": scratch.operation_records(),
