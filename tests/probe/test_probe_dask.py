@@ -65,14 +65,6 @@ def test_resolve_probe_execution_applies_cern_profile(tmp_path: Path) -> None:
     assert execution["config"]["workers"] == 1
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "fasthep-flow defect: normalize_global_execution defaults every layer to "
-        "backend=local/strategy=default, so the workflow layer overrides a "
-        "profile's backend and strategy"
-    ),
-)
 def test_profile_backend_and_strategy_survive_workflow_layer(tmp_path: Path) -> None:
     config = _config(
         tmp_path, use={"profiles": ["fasthep_distributed:dask_htcondor_cern"]}
