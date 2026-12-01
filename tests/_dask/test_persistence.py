@@ -151,7 +151,6 @@ def test_partition_task_persists_selected_products(
         plan,
         plan.partitions[1],
         base_ctx={"outdir": str(tmp_path)},
-        registry_cfg=REGISTRY,
     )
 
     assert result["value_store"][("stage.Hist", "hist")] == {"entries": 2}
@@ -169,7 +168,6 @@ def test_partition_task_stamps_the_hash_the_client_computed(
         plan,
         plan.partitions[0],
         base_ctx={"outdir": str(tmp_path)},
-        registry_cfg=REGISTRY,
         plan_hash="client-hash",
     )
 
@@ -260,7 +258,6 @@ def test_unfinished_set_has_no_manifest(
             plan,
             plan.partitions[0],
             base_ctx={"outdir": str(tmp_path)},
-            registry_cfg=registry,
         )
 
     assert not list((tmp_path / "artifacts" / "products").rglob("manifest.json"))
@@ -389,7 +386,6 @@ def test_global_side_products_are_not_persisted_per_partition(
         plan,
         plan.partitions[0],
         base_ctx={"outdir": str(tmp_path)},
-        registry_cfg=REGISTRY,
     )
 
     assert result["value_store"][("stage.Hist", "hist")] == {"entries": 1}

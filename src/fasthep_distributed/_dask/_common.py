@@ -11,7 +11,7 @@ from hepflow.model.plan import ExecutionNode, ExecutionPartition, ExecutionPlan
 from hepflow.progress import ProgressReporter
 from hepflow.registry.loaders import runtime_registry_from_config
 from hepflow.runtime.boundary import (
-    boundary_products_to_value_store,
+    ProductAccumulator,
     extract_boundary_products,
     plan_partition_boundary,
 )
@@ -22,9 +22,6 @@ from hepflow.runtime.engine import (
     execute_final_nodes,
     execute_global_side_product_nodes,
     execute_plan_partition,
-    group_partition_results_by_dataset,
-    merge_partition_value_stores,
-    merge_partition_value_stores_for_dataset,
 )
 from hepflow.runtime.hooks.manager import HookManager
 from hepflow.runtime.materialize import materialize_final_products
@@ -103,7 +100,6 @@ class DaskBackend:
         global_side_values = execute_global_side_product_nodes(
             plan,
             ctx=base_ctx,
-            registry_cfg=plan.registry,
         )
         execution = plan.execution
         partition_ctx: dict[str, Any] = {}
@@ -303,7 +299,6 @@ def build_dask_graph(
                     plan,
                     partition,
                     base_ctx=task_ctx,
-                    registry_cfg=plan.registry,
                     initial_values=initial_values,
                     plan_hash=plan_hash,
                 )
@@ -312,7 +307,6 @@ def build_dask_graph(
                 plan,
                 partition,
                 base_ctx=task_ctx,
-                registry_cfg=plan.registry,
                 initial_values=initial_values,
                 plan_hash=plan_hash,
             )
@@ -490,18 +484,22 @@ def build_dask_backend_result(
             if isinstance(resource, dict):
                 recorder.record_resource_record(str(resource_id), resource)
     final_hook_manager = HookManager.from_plan(plan)
-    dataset_stores: list[dict[tuple[str, str], Any]] = []
-    grouped_results = group_partition_results_by_dataset(
-        partition_stores,
-        plan.partitions,
-    )
-    for dataset_name, stores in grouped_results.items():
-        dataset_value_store = merge_partition_value_stores_for_dataset(
-            plan,
-            stores,
-            dataset_name=dataset_name,
-            registry_cfg=plan.registry,
+    runtime_registry = runtime_registry_from_config(plan.registry)
+    dataset_accumulators: dict[str, ProductAccumulator] = {}
+    for store, partition in zip(partition_stores, plan.partitions, strict=False):
+        accumulator = dataset_accumulators.setdefault(
+            partition.dataset,
+            ProductAccumulator(
+                plan,
+                runtime_registry=runtime_registry,
+                dataset_name=partition.dataset,
+            ),
         )
+        accumulator.add_value_store(store)
+
+    global_accumulator = ProductAccumulator(plan, runtime_registry=runtime_registry)
+    for dataset_name, accumulator in dataset_accumulators.items():
+        dataset_value_store = accumulator.finalize()
         dataset_ctx = build_dataset_context(
             plan,
             base_ctx=final_ctx,
@@ -512,21 +510,15 @@ def build_dask_backend_result(
             dataset_name=dataset_name,
             dataset_value_store=dataset_value_store,
             ctx=dataset_ctx,
-            registry_cfg=plan.registry,
             hook_manager=final_hook_manager,
         )
-        dataset_stores.append(dataset_value_store)
+        global_accumulator.add_value_store(dataset_value_store)
 
-    merged_value_store = merge_partition_value_stores(
-        plan,
-        dataset_stores,
-        registry_cfg=plan.registry,
-    )
+    merged_value_store = global_accumulator.finalize()
     product_items = materialize_final_products(
         plan,
         value_store=merged_value_store,
         outdir=str(final_ctx.get("outdir") or "."),
-        registry_cfg=plan.registry,
     )
     register_product_bindings(final_ctx, product_items, plan=plan)
 
@@ -534,7 +526,6 @@ def build_dask_backend_result(
         plan,
         value_store=merged_value_store,
         ctx=final_ctx,
-        registry_cfg=plan.registry,
         hook_manager=final_hook_manager,
     )
     write_writer_manifests(
@@ -596,7 +587,6 @@ def _execute_partition_task(
     partition: ExecutionPartition,
     *,
     base_ctx: dict[str, Any],
-    registry_cfg: dict[str, Any] | None,
     initial_values: dict[tuple[str, str], Any] | None = None,
     # computed once by the client: a worker's copy of the plan is not hashed again
     plan_hash: str | None = None,
@@ -613,7 +603,6 @@ def _execute_partition_task(
     value_store = execute_plan_partition(
         plan,
         ctx=partition_ctx,
-        registry_cfg=registry_cfg,
         initial_values=initial_values,
         hook_manager=hook_manager,
     )
@@ -622,7 +611,7 @@ def _execute_partition_task(
     # Return what crosses the partition boundary, as the local backend does,
     # not every node's event stream: serialising those separately takes a
     # worker past 20 GB on a 100k-event file.
-    runtime_registry = runtime_registry_from_config(registry_cfg or plan.registry)
+    runtime_registry = runtime_registry_from_config(plan.registry)
     boundary = plan_partition_boundary(plan, runtime_registry=runtime_registry)
     boundary_products = extract_boundary_products(
         plan,
@@ -649,7 +638,7 @@ def _execute_partition_task(
             attempt_id=uuid.uuid4().hex,
             plan_hash=plan_hash,
         )
-    value_store = boundary_products_to_value_store(boundary_products)
+    value_store = {product.key(): product.value for product in boundary_products}
     partition_ctx["_hook_summary"] = hook_manager.usage_summary()
     partition_meta = partition.to_context()
     for warning in warnings:

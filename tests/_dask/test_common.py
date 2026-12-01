@@ -359,8 +359,10 @@ def test_partition_task_returns_only_boundary_products(
         }
     }
 
+    plan.registry = registry
+
     result = _execute_partition_task(
-        plan, _partition(), base_ctx={}, registry_cfg=registry
+        plan, _partition(), base_ctx={}
     )
 
     # Event streams are not retained: serialising every node's stream separately
