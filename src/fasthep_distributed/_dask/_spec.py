@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from hepflow.backends.model import BackendSpec
+from hepflow.model.backend import BackendSpec
 
 from fasthep_distributed._dask._common import (
     normalise_dask_strategy,
