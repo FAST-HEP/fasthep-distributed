@@ -9,10 +9,7 @@ from hepflow.model.plan import ExecutionNode, ExecutionPartition, ExecutionPlan
 
 from fasthep_distributed._dask import _common
 from fasthep_distributed._dask._common import DaskBackend, _execute_partition_task
-from fasthep_distributed._dask._persistence import (
-    persistence_settings,
-    validate_persistence,
-)
+from fasthep_distributed._dask._persistence import validate_persistence
 
 REGISTRY: dict[str, Any] = {
     "product_handlers": {
@@ -54,7 +51,6 @@ def _execution(strategy: str = "local", **persistence: Any) -> dict[str, Any]:
 @pytest.mark.parametrize("strategy", ["local", "htcondor", "slurm"])
 def test_off_is_always_valid(strategy: str) -> None:
     validate_persistence(_execution(strategy), strategy)
-    assert persistence_settings(_execution(strategy)).mode == "off"
 
 
 def test_local_default_root_is_valid() -> None:
@@ -67,9 +63,14 @@ def test_batch_strategy_without_a_root_raises_before_submit(strategy: str) -> No
         validate_persistence(_execution(strategy, mode="all"), strategy)
 
 
-@pytest.mark.parametrize("root", ["relative/dir", "file://host/x"])
-def test_batch_strategy_with_a_job_relative_root_raises(root: str) -> None:
-    with pytest.raises(ValueError, match="absolute"):
+@pytest.mark.parametrize(
+    ("root", "message"),
+    [("relative/dir", "absolute"), ("file://host/x", "names a host")],
+)
+def test_batch_strategy_with_a_job_relative_root_raises(
+    root: str, message: str
+) -> None:
+    with pytest.raises(ValueError, match=message):
         validate_persistence(_execution("htcondor", mode="all", root=root), "htcondor")
 
 
@@ -281,13 +282,13 @@ def test_file_localhost_is_a_valid_absolute_root() -> None:
     )
 
 
-def test_mode_off_does_not_build_the_persistence_machinery(
+def test_mode_off_does_not_build_the_client_persistence(
     tmp_path: Path, executed: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def boom(*args: Any, **kwargs: Any) -> None:
-        raise AssertionError("persistence off must not build ClientPersistence")
+        raise AssertionError("persistence off must not reuse on the client")
 
-    monkeypatch.setattr(_common, "ClientPersistence", boom)
+    monkeypatch.setattr(_common, "restored_task_result", boom)
 
     DaskBackend().run(_plan(tmp_path), ctx={"outdir": str(tmp_path)})
 
@@ -339,10 +340,10 @@ class _Reporter:
 def test_a_failure_while_reusing_is_reported_and_closes_the_reporter(
     tmp_path: Path, executed: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def explode(self: Any, partition: Any) -> None:
+    def explode(self: Any, partition: Any, **kwargs: Any) -> None:
         raise RuntimeError("reuse failed")
 
-    monkeypatch.setattr(_common.ClientPersistence, "reuse", explode)
+    monkeypatch.setattr(_common.PartitionPersistence, "reuse", explode)
     reporter = _Reporter()
 
     with pytest.raises(RuntimeError, match="reuse failed"):
@@ -390,7 +391,7 @@ def test_global_side_products_are_not_persisted_per_partition(
 
     assert result["value_store"][("stage.Hist", "hist")] == {"entries": 1}
     assert not (tmp_path / "artifacts" / "products").exists()
-    summary = _common.ClientPersistence(plan, outdir=str(tmp_path)).summary()
+    summary = _common.PartitionPersistence(plan, outdir=str(tmp_path)).summary()
     assert summary["not_persisted"][0]["reason"] == "global side product"
 
 
@@ -412,9 +413,9 @@ def test_summary_reports_reuse_for_every_partition(
 def test_a_plan_with_hooks_names_the_reason(tmp_path: Path) -> None:
     plan = _plan(tmp_path, mode="all", reuse=True)
     plan.execution_hooks = [{"kind": "hep.dataset_context", "events": []}]
-    persistence = _common.ClientPersistence(plan, outdir=str(tmp_path))
+    persistence = _common.PartitionPersistence(plan, outdir=str(tmp_path))
 
-    assert [persistence.reuse(p) for p in plan.partitions] == [None, None]
+    assert [persistence.reuse(p, store=None) for p in plan.partitions] == [None, None]
 
     skipped = persistence.summary()["reuse"]["skipped"]
     assert {s["reason"] for s in skipped} == {"execution_hooks"}
