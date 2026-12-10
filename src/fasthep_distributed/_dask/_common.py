@@ -7,13 +7,13 @@ from typing import Any
 from hepflow.backends.local import store_outputs_summary
 from hepflow.backends.model import BackendResult
 from hepflow.build_layout import BuildPaths
+from hepflow.model.persistence import PersistenceSettings
 from hepflow.model.plan import ExecutionNode, ExecutionPartition, ExecutionPlan
 from hepflow.progress import ProgressReporter
 from hepflow.registry.loaders import runtime_registry_from_config
 from hepflow.runtime.boundary import (
     ProductAccumulator,
     extract_boundary_products,
-    plan_partition_boundary,
 )
 from hepflow.runtime.engine import (
     build_dataset_context,
@@ -25,11 +25,7 @@ from hepflow.runtime.engine import (
 )
 from hepflow.runtime.hooks.manager import HookManager
 from hepflow.runtime.materialize import materialize_final_products
-from hepflow.runtime.persistence.save import persist_boundary_products
-from hepflow.runtime.persistence.select import (
-    global_side_product_nodes,
-    resolve_persistence,
-)
+from hepflow.runtime.persistence.session import PartitionPersistence
 from hepflow.runtime.products import register_product_bindings
 from hepflow.runtime.provenance import ensure_runtime_provenance
 from hepflow.runtime.writer_manifests import write_writer_manifests
@@ -44,8 +40,7 @@ from fasthep_distributed._dask._output_delivery import (
     verify_delivery,
 )
 from fasthep_distributed._dask._persistence import (
-    ClientPersistence,
-    persistence_settings,
+    restored_task_result,
     validate_persistence,
 )
 from fasthep_distributed._dask._pools import dask_resources_for_resource
@@ -93,8 +88,8 @@ class DaskBackend:
         base_ctx.setdefault("resources", resolved_resources)
         # built before any work so a configuration error surfaces first; None when off
         persistence = (
-            ClientPersistence(plan, outdir=str(base_ctx.get("outdir") or "."))
-            if persistence_settings(plan.execution).mode != "off"
+            PartitionPersistence(plan, outdir=str(base_ctx.get("outdir") or "."))
+            if PersistenceSettings.from_execution(plan.execution).mode != "off"
             else None
         )
         global_side_values = execute_global_side_product_nodes(
@@ -118,7 +113,7 @@ class DaskBackend:
             reused: dict[str, dict[str, Any]] = {}
             if persistence is not None:
                 for partition in plan.partitions:
-                    restored = persistence.reuse(partition)
+                    restored = restored_task_result(persistence, partition)
                     if restored is not None:
                         reused[partition.id] = restored
             to_run = [p for p in plan.partitions if p.id not in reused]
@@ -173,9 +168,7 @@ class DaskBackend:
                     )
                 computed = iter(task_results)
                 task_results = [
-                    reused[partition.id]
-                    if partition.id in reused
-                    else next(computed)
+                    reused[partition.id] if partition.id in reused else next(computed)
                     for partition in plan.partitions
                 ]
 
@@ -205,8 +198,7 @@ class DaskBackend:
                 base_ctx=base_ctx,
                 task_results=task_results,
                 partition_hook_summaries=[
-                    item.get("hooks") or {"enabled": []}
-                    for item in task_results
+                    item.get("hooks") or {"enabled": []} for item in task_results
                 ],
                 strategy=strategy,
                 dask_config=dask_config,
@@ -230,8 +222,7 @@ class DaskBackend:
         finally:
             if reporter is not None:
                 progress_warnings = [
-                    {"kind": "progress_sink", **warning}
-                    for warning in reporter.close()
+                    {"kind": "progress_sink", **warning} for warning in reporter.close()
                 ]
                 if result is not None:
                     result.summary.setdefault("warnings", []).extend(progress_warnings)
@@ -467,9 +458,7 @@ def build_dask_backend_result(
 ) -> BackendResult:
     partition_stores = [item["value_store"] for item in task_results]
     warnings = [
-        warning
-        for item in task_results
-        for warning in item.get("warnings", [])
+        warning for item in task_results for warning in item.get("warnings", [])
     ]
 
     final_ctx = dict(base_ctx)
@@ -480,7 +469,9 @@ def build_dask_backend_result(
         for operation in list(item.get("provenance_operations") or []):
             if isinstance(operation, dict):
                 recorder.record_operation_record(operation)
-        for resource_id, resource in dict(item.get("provenance_resources") or {}).items():
+        for resource_id, resource in dict(
+            item.get("provenance_resources") or {}
+        ).items():
             if isinstance(resource, dict):
                 recorder.record_resource_record(str(resource_id), resource)
     final_hook_manager = HookManager.from_plan(plan)
@@ -611,33 +602,20 @@ def _execute_partition_task(
     # Return what crosses the partition boundary, as the local backend does,
     # not every node's event stream: serialising those separately takes a
     # worker past 20 GB on a 100k-event file.
-    runtime_registry = runtime_registry_from_config(plan.registry)
-    boundary = plan_partition_boundary(plan, runtime_registry=runtime_registry)
+    persistence = PartitionPersistence(
+        plan, outdir=str(partition_ctx.get("outdir") or "."), plan_hash=plan_hash
+    )
     boundary_products = extract_boundary_products(
         plan,
         value_store,
         partition=partition,
-        boundary=boundary,
-        runtime_registry=runtime_registry,
+        boundary=persistence.boundary,
+        runtime_registry=persistence.registry,
         ctx=partition_ctx,
     )
-    settings = persistence_settings(plan.execution)
-    if settings.mode != "off":
-        boundary_products = persist_boundary_products(
-            boundary_products,
-            resolve_persistence(
-                boundary,
-                runtime_registry,
-                settings,
-                global_nodes=global_side_product_nodes(plan),
-            ),
-            plan=plan,
-            settings=settings,
-            outdir=str(partition_ctx.get("outdir") or "."),
-            store=recorder.store,
-            attempt_id=uuid.uuid4().hex,
-            plan_hash=plan_hash,
-        )
+    boundary_products = persistence.persist(
+        boundary_products, store=recorder.store, attempt_id=uuid.uuid4().hex
+    )
     value_store = {product.key(): product.value for product in boundary_products}
     partition_ctx["_hook_summary"] = hook_manager.usage_summary()
     partition_meta = partition.to_context()
