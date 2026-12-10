@@ -17,6 +17,7 @@ from pathlib import Path
 from time import monotonic
 from typing import Any
 
+from fasthep_toolbench.misc import file_sha256
 from hepflow.build_layout import BuildPaths
 from hepflow.model.worker_environment import worker_environment_plan_from_execution
 from hepflow.utils import write_json
@@ -991,7 +992,7 @@ def _environment_id(
 ) -> str:
     digest = hashlib.sha256(f"{environment}:{prefix}".encode())
     if editable_snapshot_archive is not None:
-        digest.update(_sha256(editable_snapshot_archive).encode())
+        digest.update(file_sha256(editable_snapshot_archive).encode())
     return f"{environment}-{digest.hexdigest()[:12]}"
 
 
@@ -999,7 +1000,7 @@ def _file_record(path: Path) -> dict[str, Any]:
     return {
         "path": str(path),
         "size": path.stat().st_size,
-        "sha256": _sha256(path),
+        "sha256": file_sha256(path),
     }
 
 
@@ -1043,14 +1044,6 @@ def _safe_progress_detail(detail: dict[str, Any]) -> dict[str, Any]:
 
 def _shell_quote(value: str) -> str:
     return "'" + value.replace("'", "'\"'\"'") + "'"
-
-
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def build_packed_pixi_worker_environment(
