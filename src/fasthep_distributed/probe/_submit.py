@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import getpass
-import hashlib
 import json
 import os
 import re
@@ -14,6 +13,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+
+from fasthep_toolbench.misc import file_sha256
 
 from ._config import ProbeConfig
 from ._worker import FAIL, SCHEMA
@@ -227,7 +228,9 @@ def submit_context(
     if config.lockfile is not None:
         lockfile = {
             "path": str(config.lockfile),
-            "sha256": _sha256(config.lockfile) if config.lockfile.is_file() else None,
+            "sha256": file_sha256(config.lockfile)
+            if config.lockfile.is_file()
+            else None,
         }
     return {
         "host": socket.getfqdn(),
@@ -346,14 +349,6 @@ def _first_line(cmd: list[str], *, runner: Runner) -> str | None:
         return None
     lines = (completed.stdout or "").strip().splitlines()
     return lines[0] if lines else None
-
-
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def _write_json(path: Path, payload: dict[str, Any]) -> None:
