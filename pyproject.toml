@@ -28,8 +28,8 @@ dependencies = [
     "dask",
     "dask-jobqueue",
     "distributed",
-    "fasthep-flow >=2026.8.4.dev0",
-    "fasthep-toolbench >=2026.10.2",
+    "fasthep-flow >=2026.12.1",
+    "fasthep-toolbench >=2026.12.1",
     "pyyaml",
 ]
 
