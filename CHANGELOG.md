@@ -12,6 +12,30 @@ stays empty.
 
 ## [Unreleased]
 
+## [2026.12.1] - 2026-12-11
+
+### Added
+
+- **dask**: Persist boundary products on workers and reuse published sets (2026-11-26)
+- **dask**: Report why a partition's reuse was skipped (2026-11-27)
+- **Breaking**: **delivery**: Record delivered files by their destination URI and report per-file status (2026-11-25)
+- **htcondor**: Carry the dataset units of a per-dataset plan in the compile bundle (2026-11-23)
+
+### Changed
+
+- **backends**: Import BackendSpec from hepflow.model.backend (2026-12-03)
+- **dask**: Import the public names flow now provides (2026-11-27)
+- **dask**: Merge partition results with Flow's ProductAccumulator (2026-12-01)
+- **persistence**: Persist and reuse partitions through flow's PartitionPersistence (2026-12-10)
+- **worker-env**: Hash files with fasthep-toolbench's file_sha256 (2026-12-10)
+
+### Fixed
+
+- **backend**: Register product bindings through the Flow products module (2026-11-25)
+- **dask**: Validate persistence earlier and report reuse failures (2026-11-26)
+- **dask**: Stamp products with the plan hash the client computed (2026-11-27)
+- **probe**: Resolve the probe execution with resolve_workflow_config (2026-11-23)
+
 ## [2026.11.1] - 2026-11-02
 
 ### Added
