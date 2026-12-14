@@ -626,7 +626,7 @@ def _execute_partition_task(
         "warnings": warnings,
         "hooks": partition_ctx.get("_hook_summary") or {"enabled": []},
         "provenance_operations": recorder.operation_records(),
-        "provenance_resources": recorder.serialise_resources(),
+        "provenance_resources": recorder.store.serialise_resources(),
     }
 
 
