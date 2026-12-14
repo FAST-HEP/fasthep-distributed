@@ -61,5 +61,5 @@ def restored_task_result(
         "warnings": [],
         "hooks": {"enabled": []},
         "provenance_operations": scratch.operation_records(),
-        "provenance_resources": scratch.serialise_resources(),
+        "provenance_resources": scratch.store.serialise_resources(),
     }
