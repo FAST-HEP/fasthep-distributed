@@ -430,3 +430,94 @@ def test_no_reuse_section_when_reuse_is_off(
     result = DaskBackend().run(plan, ctx={"outdir": str(tmp_path)})
 
     assert "reuse" not in result.summary["persistence"]
+
+
+# -- hook results travel with the partition (flow#232) ---------------------------
+
+
+def _with_observe_hook(plan: ExecutionPlan) -> ExecutionPlan:
+    plan.registry = {
+        **plan.registry,
+        "hooks": {
+            "toy.partition_log": {"impl": "toy_persistence:ToyPartitionLog"},
+        },
+    }
+    plan.hooks = [
+        {
+            "kind": "toy.partition_log",
+            "source": "workflow",
+            "mode": "observe",
+            "scope": "run",
+            "at": [],
+            "events": ["run.partition_start"],
+            "params": {},
+            "on_error": "warn",
+        }
+    ]
+    return plan
+
+
+@pytest.fixture
+def executed_with_hooks(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Like ``executed``, and the partition's hooks see ``run.partition_start``."""
+    ran: list[str] = []
+
+    def fake(
+        plan: Any, *, ctx: dict[str, Any], hook_manager: Any = None, **_: Any
+    ) -> dict[tuple[str, str], Any]:
+        partition_id = ctx["partition"]["id"]
+        ran.append(partition_id)
+        hook_manager.partition_start(
+            partition=ExecutionPartition(
+                id=partition_id,
+                dataset="toy",
+                file="toy://events",
+                source="events",
+                part="0_0",
+            ),
+            ctx=ctx,
+        )
+        return {("stage.Hist", "hist"): {"entries": int(partition_id[-1]) + 1}}
+
+    monkeypatch.setattr(_common, "execute_plan_partition", fake)
+    return ran
+
+
+def _logged(result: Any) -> list[str]:
+    [hook] = [
+        h
+        for h in result.summary["hooks"]["enabled"]
+        if h["kind"] == "toy.partition_log"
+    ]
+    return sorted(hook["results"]["partitions"])
+
+
+def test_observe_hook_results_match_for_fresh_and_reused_partitions(
+    tmp_path: Path, executed_with_hooks: list[str]
+) -> None:
+    plan = _with_observe_hook(_plan(tmp_path, mode="all", reuse=True))
+    fresh = DaskBackend().run(plan, ctx={"outdir": str(tmp_path)})
+    assert len(executed_with_hooks) == 2  # an observe binding does not block reuse
+    executed_with_hooks.clear()
+
+    reused = DaskBackend().run(plan, ctx={"outdir": str(tmp_path)})
+
+    assert executed_with_hooks == []
+    assert _logged(fresh) == ["events__toy__0", "events__toy__1"]
+    assert _logged(reused) == _logged(fresh)
+
+
+def test_a_partly_reused_run_reports_every_partition(
+    tmp_path: Path, executed_with_hooks: list[str]
+) -> None:
+    plan = _with_observe_hook(_plan(tmp_path, mode="all", reuse=True))
+    DaskBackend().run(plan, ctx={"outdir": str(tmp_path)})
+    next(
+        (tmp_path / "artifacts" / "products").rglob("events__toy__0/manifest.json")
+    ).unlink()
+    executed_with_hooks.clear()
+
+    result = DaskBackend().run(plan, ctx={"outdir": str(tmp_path)})
+
+    assert executed_with_hooks == ["events__toy__0"]
+    assert _logged(result) == ["events__toy__0", "events__toy__1"]

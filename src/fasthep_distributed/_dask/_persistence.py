@@ -14,6 +14,7 @@ from typing import Any
 
 from hepflow.model.persistence import PersistenceSettings
 from hepflow.model.plan import ExecutionPartition
+from hepflow.runtime.hooks.manager import HookManager
 from hepflow.runtime.persistence.save import persistence_root
 from hepflow.runtime.persistence.session import PartitionPersistence
 from hepflow.runtime.provenance import ProvenanceRecorder
@@ -56,10 +57,14 @@ def restored_task_result(
     products = persistence.reuse(partition, store=scratch.store)
     if products is None:
         return None
+    # the stored share of hook results, as a worker would have returned it (calls stay 0)
+    hooks = HookManager.from_plan(persistence.plan)
+    for product in products[:1]:
+        hooks.restore_results(list(product.metadata.get("hook_results") or []))
     return {
         "value_store": {product.key(): product.value for product in products},
         "warnings": [],
-        "hooks": {"enabled": []},
+        "hooks": hooks.usage_summary(),
         "provenance_operations": scratch.operation_records(),
         "provenance_resources": scratch.store.serialise_resources(),
     }

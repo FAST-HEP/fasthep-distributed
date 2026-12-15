@@ -550,7 +550,9 @@ def test_htcondor_prefix_environment_translates_prepared_environment(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    env_archive = tmp_path / "execution" / "worker-environments" / "env" / "prefix.tar.gz"
+    env_archive = (
+        tmp_path / "execution" / "worker-environments" / "env" / "prefix.tar.gz"
+    )
     snapshot = (
         tmp_path
         / "execution"
@@ -677,7 +679,8 @@ def test_htcondor_preparation_progress_reports_order_and_sizes(
     reporter.close()
 
     events = [
-        update.event for update in sink.updates
+        update.event
+        for update in sink.updates
         if update.event.phase == "Preparing distributed execution"
     ]
     assert [event.kind for event in events] == [
@@ -735,7 +738,8 @@ def test_htcondor_preparation_progress_shared_mode_omits_snapshot_and_transfer(
     reporter.close()
 
     completed = next(
-        update.event.detail for update in sink.updates
+        update.event.detail
+        for update in sink.updates
         if update.event.kind == "phase_completed"
         and update.event.phase == "Preparing distributed execution"
     )
@@ -780,7 +784,8 @@ def test_htcondor_preparation_progress_reports_failure_and_reraises(
     reporter.close()
 
     failed = next(
-        update.event.detail for update in sink.updates
+        update.event.detail
+        for update in sink.updates
         if update.event.kind == "phase_completed"
         and update.event.phase == "Preparing distributed execution"
     )
@@ -1009,10 +1014,15 @@ def test_htcondor_output_destination_is_validated(
             {"worker_port_range": "10000:10100", "nanny": False},
             ["--worker-port", "10000:10100"],
         ),
-        ({"worker_port_range": 10000}, ["--worker-port", "10000", "--nanny-port", "10000"]),
+        (
+            {"worker_port_range": 10000},
+            ["--worker-port", "10000", "--nanny-port", "10000"],
+        ),
     ],
 )
-def test_htcondor_worker_port_range(config: dict[str, Any], expected: list[str]) -> None:
+def test_htcondor_worker_port_range(
+    config: dict[str, Any], expected: list[str]
+) -> None:
     options = _default_pool_options(
         {**config, "worker_extra_args": ["--lifetime", "1h"]}
     )
@@ -1028,7 +1038,9 @@ def test_htcondor_invalid_worker_port_range(value: Any) -> None:
 
 
 def test_htcondor_nanny_and_submit_command_extra() -> None:
-    options = _default_pool_options({"nanny": False, "submit_command_extra": ["-spool"]})
+    options = _default_pool_options(
+        {"nanny": False, "submit_command_extra": ["-spool"]}
+    )
 
     assert options["nanny"] is False
     assert options["submit_command_extra"] == ["-spool"]

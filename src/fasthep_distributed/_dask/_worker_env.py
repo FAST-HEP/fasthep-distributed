@@ -266,7 +266,9 @@ def prepare_worker_environment(
     pack_relocatable_prefix(prefix, archive_path)
     validate_packed_prefix_archive(
         archive_path,
-        editable_snapshot_archive=editable_snapshot.archive if editable_snapshot else None,
+        editable_snapshot_archive=editable_snapshot.archive
+        if editable_snapshot
+        else None,
         shared_pythonpath=shared_pythonpath,
         required_imports=required_imports,
     )
@@ -289,7 +291,9 @@ def prepare_worker_environment(
         "editable_snapshot": _file_record(editable_snapshot.archive)
         if editable_snapshot
         else None,
-        "editables": editable_snapshot.manifest_entries if editable_snapshot else [
+        "editables": editable_snapshot.manifest_entries
+        if editable_snapshot
+        else [
             {
                 "name": item.name,
                 "version": item.version,
@@ -321,7 +325,9 @@ def prepare_worker_environment(
         environment_manifest=manifest_path,
         environment_archive=archive_path,
         bootstrap_script=bootstrap_path,
-        editable_snapshot_archive=editable_snapshot.archive if editable_snapshot else None,
+        editable_snapshot_archive=editable_snapshot.archive
+        if editable_snapshot
+        else None,
     )
 
 
@@ -430,7 +436,10 @@ def _shared_prefix_bootstrap_commands(
 
     python = _shell_quote(str(prefix / "bin" / "python"))
     imports = "; ".join(
-        ["import importlib", f"[importlib.import_module(n) for n in {required_imports!r}]"]
+        [
+            "import importlib",
+            f"[importlib.import_module(n) for n in {required_imports!r}]",
+        ]
     )
     return [
         "set -e",
@@ -523,7 +532,10 @@ def validate_packed_prefix_archive(
             env = dict(os.environ)
             if pythonpath:
                 env["PYTHONPATH"] = os.pathsep.join(
-                    [*pythonpath, *([env["PYTHONPATH"]] if env.get("PYTHONPATH") else [])]
+                    [
+                        *pythonpath,
+                        *([env["PYTHONPATH"]] if env.get("PYTHONPATH") else []),
+                    ]
                 )
             subprocess.run(
                 [str(target / "bin" / "python"), "-c", _import_smoke_code(imports)],
@@ -563,7 +575,9 @@ def prepare_staged_execution_files(
             env=dict(prepared.env),
             manifest=prepared.environment_manifest,
         )
-    return prepare_transfer_staging(prepared, build_paths=build_paths, datasets=datasets)
+    return prepare_transfer_staging(
+        prepared, build_paths=build_paths, datasets=datasets
+    )
 
 
 def prepare_transfer_staging(
@@ -635,7 +649,9 @@ def distributed_preparation_size_summary(
 ) -> dict[str, Any]:
     worker_environment: dict[str, int] = {}
     if prepared is not None and prepared.environment_archive is not None:
-        worker_environment["prefix_archive_bytes"] = prepared.environment_archive.stat().st_size
+        worker_environment["prefix_archive_bytes"] = (
+            prepared.environment_archive.stat().st_size
+        )
     if prepared is not None and prepared.editable_snapshot_archive is not None:
         worker_environment["editable_snapshot_bytes"] = (
             prepared.editable_snapshot_archive.stat().st_size
@@ -644,7 +660,9 @@ def distributed_preparation_size_summary(
     staging: dict[str, Any] = {"transfer_file_count": 0, "transfer_bytes": 0}
     if staged is not None:
         staging["transfer_file_count"] = len(staged.transfer_files)
-        staging["transfer_bytes"] = sum(_path_size(path) for path in staged.transfer_files)
+        staging["transfer_bytes"] = sum(
+            _path_size(path) for path in staged.transfer_files
+        )
 
     return {
         "worker_environment": worker_environment,
@@ -855,10 +873,10 @@ def write_bootstrap_script(
     editable_lines = []
     if has_editable_snapshot:
         editable_lines = [
-            "SNAPSHOT_ARCHIVE=\"${FASTHEP_EDITABLE_SNAPSHOT:-editable-snapshot.tar.gz}\"",
+            'SNAPSHOT_ARCHIVE="${FASTHEP_EDITABLE_SNAPSHOT:-editable-snapshot.tar.gz}"',
             "echo '[fasthep] extracting editable snapshot'",
             "mkdir -p editable-snapshot",
-            "fasthep_extract_archive \"$SNAPSHOT_ARCHIVE\" editable-snapshot",
+            'fasthep_extract_archive "$SNAPSHOT_ARCHIVE" editable-snapshot',
             'export PYTHONPATH="$PWD/editable-snapshot${PYTHONPATH:+:$PYTHONPATH}"',
         ]
     elif shared_path:
@@ -883,7 +901,7 @@ def write_bootstrap_script(
         "    echo '[fasthep] Python is required to safely extract worker archives' >&2",
         "    exit 1",
         "  fi",
-        "  \"$extract_python\" - \"$archive_path\" \"$destination\" <<'PY'",
+        '  "$extract_python" - "$archive_path" "$destination" <<\'PY\'',
         "from pathlib import Path",
         "import sys",
         "import tarfile",
@@ -892,10 +910,10 @@ def write_bootstrap_script(
         "    archive.extractall(destination, filter='data')",
         "PY",
         "}",
-        "ENV_ARCHIVE=\"${FASTHEP_ENV_ARCHIVE:-prefix.tar.gz}\"",
+        'ENV_ARCHIVE="${FASTHEP_ENV_ARCHIVE:-prefix.tar.gz}"',
         "echo '[fasthep] extracting packed Pixi prefix'",
         "mkdir -p worker-env",
-        "fasthep_extract_archive \"$ENV_ARCHIVE\" worker-env",
+        'fasthep_extract_archive "$ENV_ARCHIVE" worker-env',
         "echo '[fasthep] running conda-unpack'",
         "./worker-env/bin/conda-unpack",
         *editable_lines,
@@ -1005,11 +1023,7 @@ def _file_record(path: Path) -> dict[str, Any]:
 
 
 def _directory_record(path: Path) -> dict[str, Any]:
-    files = [
-        _file_record(item)
-        for item in sorted(path.rglob("*"))
-        if item.is_file()
-    ]
+    files = [_file_record(item) for item in sorted(path.rglob("*")) if item.is_file()]
     digest = hashlib.sha256()
     for item in files:
         digest.update(str(Path(item["path"]).relative_to(path)).encode())
@@ -1171,14 +1185,14 @@ def _credential_prologue_lines(credentials: list[WorkerCredential]) -> list[str]
         lines.extend(
             [
                 "echo '[fasthep] configuring x509_proxy credential'",
-                f"{env_var}_SOURCE=\"$PWD/{source_name}\"",
-                f"{env_var}_TARGET=\"$PWD/{target_name}\"",
+                f'{env_var}_SOURCE="$PWD/{source_name}"',
+                f'{env_var}_TARGET="$PWD/{target_name}"',
                 (
-                    f"if [ \"${env_var}_SOURCE\" != \"${env_var}_TARGET\" ]; "
-                    f"then cp \"${env_var}_SOURCE\" \"${env_var}_TARGET\"; fi"
+                    f'if [ "${env_var}_SOURCE" != "${env_var}_TARGET" ]; '
+                    f'then cp "${env_var}_SOURCE" "${env_var}_TARGET"; fi'
                 ),
-                f"export {env_var}=\"${env_var}_TARGET\"",
-                f"chmod 600 \"${env_var}\"",
+                f'export {env_var}="${env_var}_TARGET"',
+                f'chmod 600 "${env_var}"',
             ]
         )
     return lines

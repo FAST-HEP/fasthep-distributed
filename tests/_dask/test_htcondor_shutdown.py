@@ -322,7 +322,11 @@ def test_cluster_job_ids_tolerates_missing_workers() -> None:
 
 @pytest.mark.parametrize(
     ("config", "expected"),
-    [({}, 120.0), ({"worker_shutdown_grace": 30}, 30.0), ({"worker_shutdown_grace": 0}, 0.0)],
+    [
+        ({}, 120.0),
+        ({"worker_shutdown_grace": 30}, 30.0),
+        ({"worker_shutdown_grace": 0}, 0.0),
+    ],
 )
 def test_worker_shutdown_grace_is_configurable(
     config: dict[str, Any], expected: float

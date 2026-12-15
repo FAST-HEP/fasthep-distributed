@@ -342,9 +342,7 @@ def credential_hints() -> dict[str, Any]:
     }
 
 
-def check_eos_write(
-    directory_url: str, size_bytes: int, timeout: float
-) -> CheckResult:
+def check_eos_write(directory_url: str, size_bytes: int, timeout: float) -> CheckResult:
     """
     Publish a file to EOS the way production will: ``xrdcp`` to a temporary
     name, ``xrdfs mv`` to the final name, check the size, then remove it.
@@ -381,14 +379,23 @@ def check_eos_write(
             "seconds": round(time.monotonic() - start, 3),
         }
         if result.returncode != 0:
-            detail["error"] = f"{step}: " + (result.stderr or result.stdout).strip()[-400:]
+            detail["error"] = (
+                f"{step}: " + (result.stderr or result.stdout).strip()[-400:]
+            )
         detail["_last_stdout"] = result.stdout
         return result.returncode == 0
 
     try:
         if not run(
             "copy_temp",
-            [xrdcp, "--silent", "--force", "--path", str(source), f"{server}/{temp_path}"],
+            [
+                xrdcp,
+                "--silent",
+                "--force",
+                "--path",
+                str(source),
+                f"{server}/{temp_path}",
+            ],
         ):
             return FAIL, detail
         if not run("rename", [xrdfs, server, "mv", temp_path, final_path]):
@@ -396,7 +403,9 @@ def check_eos_write(
         published = True
         if not run("stat", [xrdfs, server, "stat", final_path]):
             return FAIL, detail
-        match = [ln for ln in detail["_last_stdout"].splitlines() if ln.startswith("Size:")]
+        match = [
+            ln for ln in detail["_last_stdout"].splitlines() if ln.startswith("Size:")
+        ]
         remote_size = int(match[0].split()[1]) if match else None
         detail["remote_size_bytes"] = remote_size
         if remote_size != size_bytes:
@@ -405,7 +414,7 @@ def check_eos_write(
     finally:
         source.unlink(missing_ok=True)
         detail.pop("_last_stdout", None)
-        for leftover in ([final_path] if published else [temp_path, final_path]):
+        for leftover in [final_path] if published else [temp_path, final_path]:
             subprocess.run(
                 [xrdfs, server, "rm", leftover],
                 capture_output=True,

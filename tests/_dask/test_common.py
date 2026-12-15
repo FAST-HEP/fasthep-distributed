@@ -52,7 +52,9 @@ def test_compute_with_client_uses_client_compute_and_gather() -> None:
 
 
 def test_dask_default_strategy_normalises_to_local() -> None:
-    assert normalise_dask_strategy({"backend": "dask", "strategy": "default"}) == "local"
+    assert (
+        normalise_dask_strategy({"backend": "dask", "strategy": "default"}) == "local"
+    )
 
 
 def test_dask_slurm_strategy_is_supported() -> None:
@@ -105,11 +107,7 @@ def test_normalise_dask_config_preserves_empty_config_defaults() -> None:
 
 def test_dask_default_pool_is_supported() -> None:
     validate_supported_dask_pools(
-        {
-            "pools": {
-                "default": {"resources": "default", "workers": 4, "config": {}}
-            }
-        },
+        {"pools": {"default": {"resources": "default", "workers": 4, "config": {}}}},
         strategy="local",
     )
 
@@ -265,9 +263,7 @@ def test_build_dask_graph_gives_only_partition_tasks_the_partition_ctx(
     plan.partitions = [_partition()]
     base_ctx = {"outdir": "/shared/build"}
 
-    build_dask_graph(
-        plan, base_ctx=base_ctx, partition_ctx={"artifact_root": "."}
-    )
+    build_dask_graph(plan, base_ctx=base_ctx, partition_ctx={"artifact_root": "."})
 
     assert seen == [{"outdir": "/shared/build", "artifact_root": "."}]
     # Final nodes use base_ctx on the client, which must not move its files.
@@ -361,9 +357,7 @@ def test_partition_task_returns_only_boundary_products(
 
     plan.registry = registry
 
-    result = _execute_partition_task(
-        plan, _partition(), base_ctx={}
-    )
+    result = _execute_partition_task(plan, _partition(), base_ctx={})
 
     # Event streams are not retained: serialising every node's stream separately
     # took Dask workers past their memory limit.

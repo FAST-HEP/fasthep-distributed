@@ -36,7 +36,11 @@ def _plan(path: str = "{dataset}/{part}.root", datasets: tuple[str, ...] = ("a",
     )
     plan.partitions = [
         ExecutionPartition(
-            id=f"events__{name}__0", dataset=name, file="f.root", source="events", part="0_0"
+            id=f"events__{name}__0",
+            dataset=name,
+            file="f.root",
+            source="events",
+            part="0_0",
         )
         for name in datasets
     ]
@@ -62,7 +66,9 @@ def test_output_roots_are_derived_from_the_plan() -> None:
 
 
 def test_explicit_output_files_are_kept_and_not_created_as_directories() -> None:
-    original = _execution(output_destination=DESTINATION, output_files=["manifest.json"])
+    original = _execution(
+        output_destination=DESTINATION, output_files=["manifest.json"]
+    )
 
     execution = execution_with_output_roots(_plan(), original)
 
@@ -124,11 +130,19 @@ def test_output_directory_names_are_shell_quoted() -> None:
     [
         ({"output_directories": ["a"]}, "requires execution.config.output_destination"),
         (
-            {"output_destination": DESTINATION, "output_files": ["a"], "output_directories": "a"},
+            {
+                "output_destination": DESTINATION,
+                "output_files": ["a"],
+                "output_directories": "a",
+            },
             "must be a list",
         ),
         (
-            {"output_destination": DESTINATION, "output_files": ["a"], "output_directories": ["../a"]},
+            {
+                "output_destination": DESTINATION,
+                "output_files": ["a"],
+                "output_directories": ["../a"],
+            },
             "simple relative path",
         ),
     ],
@@ -138,7 +152,9 @@ def test_output_directories_are_validated(config: dict[str, Any], message: str) 
         normalize_dask_htcondor_config(_execution(**config))
 
 
-def _record(path: str, *, size: int = 7, adler32: str | None = "0a0b0c0d") -> OutputResult:
+def _record(
+    path: str, *, size: int = 7, adler32: str | None = "0a0b0c0d"
+) -> OutputResult:
     """A file Flow recorded at its delivered location: the destination plus its path."""
     return OutputResult(
         kind="artifact",
@@ -199,9 +215,7 @@ def test_record_delivery_sets_the_status_on_each_reference() -> None:
         {"value_store": {("w", "artifact"): bad}},
     ]
 
-    record_delivery(
-        results, {good.path: "ok", bad.path: "missing"}
-    )
+    record_delivery(results, {good.path: "ok", bad.path: "missing"})
 
     assert (good.delivery, bad.delivery) == ("ok", "missing")
 
@@ -210,7 +224,10 @@ def test_record_delivery_sets_the_status_on_each_reference() -> None:
     ("destination", "expected"),
     [
         (DESTINATION, ("root://eosuser.cern.ch", "/eos/user/x/y/skim")),
-        ("root://eosuser.cern.ch//eos/user/x", ("root://eosuser.cern.ch", "/eos/user/x")),
+        (
+            "root://eosuser.cern.ch//eos/user/x",
+            ("root://eosuser.cern.ch", "/eos/user/x"),
+        ),
     ],
 )
 def test_split_destination(destination: str, expected: tuple[str, str]) -> None:
@@ -226,12 +243,17 @@ class FakeXrdfs:
         self.files = files
         self.calls: list[list[str]] = []
 
-    def __call__(self, command: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
+    def __call__(
+        self, command: list[str], **_: Any
+    ) -> subprocess.CompletedProcess[str]:
         self.calls.append(command)
         operation, path = command[2], command[-1]
         if path not in self.files:
             return subprocess.CompletedProcess(
-                command, 54, "", f"[ERROR] Server responded with an error: No such file: {path}"
+                command,
+                54,
+                "",
+                f"[ERROR] Server responded with an error: No such file: {path}",
             )
         size, adler32 = self.files[path]
         if operation == "stat":
