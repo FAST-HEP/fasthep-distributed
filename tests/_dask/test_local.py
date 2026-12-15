@@ -44,9 +44,7 @@ def test_dask_local_uses_default_pool_workers_when_config_absent() -> None:
             "backend": "dask",
             "strategy": "local",
             "config": {},
-            "pools": {
-                "default": {"resources": "default", "workers": 3, "config": {}}
-            },
+            "pools": {"default": {"resources": "default", "workers": 3, "config": {}}},
         }
     )
 

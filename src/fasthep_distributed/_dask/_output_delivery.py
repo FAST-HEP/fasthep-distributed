@@ -46,7 +46,10 @@ def execution_with_output_roots(
     """
 
     config = dict(execution.get("config") or {})
-    if config.get("output_destination") is None or config.get("output_files") is not None:
+    if (
+        config.get("output_destination") is None
+        or config.get("output_files") is not None
+    ):
         return execution
     roots = partition_output_roots(plan)
     if not roots:
@@ -107,9 +110,7 @@ def delivery_statuses(
     """Per-file status by recorded location: ``ok`` unless the check listed a problem."""
 
     problems = {str(item["path"]): str(item["status"]) for item in summary["problems"]}
-    return {
-        str(item["uri"]): problems.get(str(item["path"]), "ok") for item in files
-    }
+    return {str(item["uri"]): problems.get(str(item["path"]), "ok") for item in files}
 
 
 def record_delivery(

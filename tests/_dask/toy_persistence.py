@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from hepflow.model.hooks import Hook, on
 from hepflow.model.persistence import SavedPayload, SaveOutcome
 
 
@@ -47,3 +48,20 @@ def save_then_crash(
 ) -> SaveOutcome:
     save_toy(value, root=root, params=params, identity=identity)
     raise RuntimeError("killed")
+
+
+class ToyPartitionLog(Hook):
+    """An observe hook that logs the partitions it saw; ``results()`` is cumulative."""
+
+    name = "toy.partition_log"
+
+    def __init__(self, params: Any = None) -> None:
+        super().__init__(params)
+        self.partitions: list[str] = []
+
+    @on("run.partition_start")
+    def start(self, *, partition: Any, **_: Any) -> None:
+        self.partitions.append(partition.id)
+
+    def results(self) -> dict[str, Any]:
+        return {"partitions": list(self.partitions)}

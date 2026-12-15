@@ -277,7 +277,11 @@ def _dask_spec(raw: Any, base: Path) -> DaskProbeSpec | None:
             raise ProbeConfigError(f"'dask.{key}' must be a non-negative number")
         values[key] = float(value)
     kill_workers = raw.get("kill_workers", 0)
-    if isinstance(kill_workers, bool) or not isinstance(kill_workers, int) or kill_workers < 0:
+    if (
+        isinstance(kill_workers, bool)
+        or not isinstance(kill_workers, int)
+        or kill_workers < 0
+    ):
         raise ProbeConfigError("'dask.kill_workers' must be a non-negative integer")
     return DaskProbeSpec(
         use=dict(use),

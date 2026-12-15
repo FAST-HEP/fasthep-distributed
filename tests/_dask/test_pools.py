@@ -11,9 +11,7 @@ def test_default_pool_descriptor_creation() -> None:
     pools = resolve_dask_worker_pools(
         {
             "resources": {"default": {"cpus": 1, "memory": "4GB"}},
-            "pools": {
-                "default": {"resources": "default", "workers": 4, "config": {}}
-            },
+            "pools": {"default": {"resources": "default", "workers": 4, "config": {}}},
             "config": {"walltime": "02:00:00"},
         }
     )

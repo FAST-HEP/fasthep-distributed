@@ -52,7 +52,9 @@ def test_per_dataset_bundle_holds_the_shared_files_and_exactly_the_named_units(
     compile_dir = tmp_path / "compile"
     _per_dataset_compile(compile_dir, "alpha", "beta")
 
-    archive = build_compile_bundle(compile_dir, tmp_path / "compile.tar.gz", datasets=["alpha"])
+    archive = build_compile_bundle(
+        compile_dir, tmp_path / "compile.tar.gz", datasets=["alpha"]
+    )
 
     assert _names(archive) == {
         "plan.yaml",
@@ -83,21 +85,29 @@ def test_a_missing_or_incomplete_unit_is_an_error(tmp_path: Path) -> None:
     _per_dataset_compile(compile_dir, "alpha")
     (compile_dir / "datasets" / "alpha" / "manifest.yaml").unlink()
 
-    with pytest.raises(FileNotFoundError, match=r"manifest.yaml is missing.*--dataset alpha"):
+    with pytest.raises(
+        FileNotFoundError, match=r"manifest.yaml is missing.*--dataset alpha"
+    ):
         build_compile_bundle(compile_dir, tmp_path / "a.tar.gz", datasets=["alpha"])
     with pytest.raises(FileNotFoundError, match="--dataset gamma"):
         build_compile_bundle(compile_dir, tmp_path / "b.tar.gz", datasets=["gamma"])
 
 
 @pytest.mark.parametrize("name", ["", "..", "a/b"])
-def test_a_dataset_name_cannot_leave_the_datasets_directory(tmp_path: Path, name: str) -> None:
+def test_a_dataset_name_cannot_leave_the_datasets_directory(
+    tmp_path: Path, name: str
+) -> None:
     _per_dataset_compile(tmp_path / "compile", "alpha")
 
     with pytest.raises(ValueError, match="cannot name a unit directory"):
-        build_compile_bundle(tmp_path / "compile", tmp_path / "c.tar.gz", datasets=[name])
+        build_compile_bundle(
+            tmp_path / "compile", tmp_path / "c.tar.gz", datasets=[name]
+        )
 
 
-def test_transfer_staging_carries_the_unit_and_lists_the_archive(tmp_path: Path) -> None:
+def test_transfer_staging_carries_the_unit_and_lists_the_archive(
+    tmp_path: Path,
+) -> None:
     build_paths = BuildPaths(root=tmp_path / "build")
     _per_dataset_compile(build_paths.compile_dir(), "alpha", "beta")
     env_dir = tmp_path / "env"
@@ -134,14 +144,20 @@ def test_transfer_staging_carries_the_unit_and_lists_the_archive(tmp_path: Path)
     assert json.loads(staged.manifest.read_text(encoding="utf-8"))["compile"]["sha256"]
 
 
-def _run_dispatch(plan: ExecutionPlan, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+def _run_dispatch(
+    plan: ExecutionPlan, monkeypatch: pytest.MonkeyPatch
+) -> dict[str, Any]:
     calls: dict[str, Any] = {}
 
-    def fake_compute(tasks: list[Any], **kwargs: Any) -> tuple[list[Any], None, dict[str, Any]]:
+    def fake_compute(
+        tasks: list[Any], **kwargs: Any
+    ) -> tuple[list[Any], None, dict[str, Any]]:
         calls.update(kwargs)
         return [], None, {"workers": 1, "cluster_options": {}}
 
-    monkeypatch.setattr("fasthep_distributed._dask._htcondor.compute_with_htcondor", fake_compute)
+    monkeypatch.setattr(
+        "fasthep_distributed._dask._htcondor.compute_with_htcondor", fake_compute
+    )
     dask = types.ModuleType("dask")
     cast(Any, dask).compute = lambda *tasks, **_kwargs: tasks
     cast(Any, dask).delayed = lambda func: func
@@ -172,12 +188,18 @@ def test_a_per_dataset_plan_passes_its_datasets_to_the_htcondor_backend(
         },
         context={"outdir": "."},
     )
-    plan.partitions = [_partition("beta", 1), _partition("alpha", 1), _partition("alpha", 2)]
+    plan.partitions = [
+        _partition("beta", 1),
+        _partition("alpha", 1),
+        _partition("alpha", 2),
+    ]
 
     assert _run_dispatch(plan, monkeypatch)["datasets"] == ["alpha", "beta"]
 
 
-def test_a_flat_plan_passes_no_datasets_keyword(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_flat_plan_passes_no_datasets_keyword(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     plan = ExecutionPlan(
         execution={"backend": "dask", "strategy": "htcondor", "config": {"workers": 1}},
         context={"outdir": "."},

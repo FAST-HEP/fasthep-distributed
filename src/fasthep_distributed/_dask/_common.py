@@ -614,7 +614,11 @@ def _execute_partition_task(
         ctx=partition_ctx,
     )
     boundary_products = persistence.persist(
-        boundary_products, store=recorder.store, attempt_id=uuid.uuid4().hex
+        boundary_products,
+        store=recorder.store,
+        attempt_id=uuid.uuid4().hex,
+        # a fresh manager per partition: everything it holds is this partition's share
+        hook_results=hook_manager.results_since({}),
     )
     value_store = {product.key(): product.value for product in boundary_products}
     partition_ctx["_hook_summary"] = hook_manager.usage_summary()

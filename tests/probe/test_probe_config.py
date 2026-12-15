@@ -138,7 +138,12 @@ def test_xrootd_specs_are_validated() -> None:
         _raw(xrootd=[{"name": "nano", "url": "root://host//f.root", "expect_size": 7}])
     )
     assert config.worker_config("p")["xrootd"] == [
-        {"name": "nano", "url": "root://host//f.root", "required": True, "expect_size": 7}
+        {
+            "name": "nano",
+            "url": "root://host//f.root",
+            "required": True,
+            "expect_size": 7,
+        }
     ]
     for bad in (
         [{"name": "x", "url": "/local/file"}],

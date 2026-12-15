@@ -449,7 +449,9 @@ def test_pack_relocatable_prefix_uses_conda_pack(
         calls.append(kwargs)
         Path(str(kwargs["output"])).write_text("archive", encoding="utf-8")
 
-    monkeypatch.setitem(sys.modules, "conda_pack", types.SimpleNamespace(pack=fake_pack))
+    monkeypatch.setitem(
+        sys.modules, "conda_pack", types.SimpleNamespace(pack=fake_pack)
+    )
     archive = pack_relocatable_prefix(tmp_path / "prefix", tmp_path / "env.tar.gz")
 
     assert archive == tmp_path / "env.tar.gz"
@@ -546,7 +548,9 @@ def test_build_editable_snapshot_installs_offline_and_records_manifest(
         "fasthep_distributed._dask._worker_env.subprocess.run",
         fake_run,
     )
-    monkeypatch.setattr("fasthep_distributed._dask._worker_env.vcs_state", lambda path: None)
+    monkeypatch.setattr(
+        "fasthep_distributed._dask._worker_env.vcs_state", lambda path: None
+    )
     snapshot = build_editable_snapshot(
         [
             EditableDistribution(
@@ -758,7 +762,9 @@ def test_shared_prefix_environment_uses_shared_editable_paths_without_snapshot(
         "fasthep_distributed._dask._worker_env.installed_package_records",
         lambda prefix: [],
     )
-    monkeypatch.setattr("fasthep_distributed._dask._worker_env.vcs_state", lambda path: None)
+    monkeypatch.setattr(
+        "fasthep_distributed._dask._worker_env.vcs_state", lambda path: None
+    )
 
     def fail_snapshot(*args: Any, **kwargs: Any) -> None:
         raise AssertionError("shared mode must not snapshot editables")
@@ -835,7 +841,9 @@ def test_verify_source_prefix_imports_fails_before_submit(
     def fake_run(*args: Any, **kwargs: Any) -> None:
         raise subprocess.CalledProcessError(1, args[0], stderr="no module")
 
-    monkeypatch.setattr("fasthep_distributed._dask._worker_env.subprocess.run", fake_run)
+    monkeypatch.setattr(
+        "fasthep_distributed._dask._worker_env.subprocess.run", fake_run
+    )
 
     with pytest.raises(RuntimeError, match="failed worker import preflight"):
         verify_source_prefix_imports(prefix, required_imports=["distributed"])
@@ -901,7 +909,9 @@ def test_validate_packed_prefix_archive_uses_snapshot_pythonpath(
         calls.append({"cmd": cmd, "env": kwargs.get("env")})
         return real_run(cmd, **kwargs)
 
-    monkeypatch.setattr("fasthep_distributed._dask._worker_env.subprocess.run", fake_run)
+    monkeypatch.setattr(
+        "fasthep_distributed._dask._worker_env.subprocess.run", fake_run
+    )
 
     validate_packed_prefix_archive(
         archive,
@@ -1122,7 +1132,11 @@ def test_shared_prefix_environment_uses_prefix_python_without_transfers(
     source.mkdir(parents=True)
     verified = _patch_shared_prefix_checks(
         monkeypatch,
-        [EditableDistribution(name="fasthep-flow", version="1.0.0", source_path=source)],
+        [
+            EditableDistribution(
+                name="fasthep-flow", version="1.0.0", source_path=source
+            )
+        ],
     )
 
     prepared = prepare_worker_environment(
@@ -1197,7 +1211,9 @@ def test_shared_prefix_rejects_node_local_prefix_and_editables(
     )
     with pytest.raises(ValueError, match="local to each node"):
         prepare_shared_prefix_environment(
-            str(local), staging_mode="shared", build_paths=BuildPaths(root=tmp_path / "b")
+            str(local),
+            staging_mode="shared",
+            build_paths=BuildPaths(root=tmp_path / "b"),
         )
 
     source = tmp_path / "src" / "flow"
@@ -1211,7 +1227,9 @@ def test_shared_prefix_rejects_node_local_prefix_and_editables(
     )
     with pytest.raises(ValueError, match="editable fasthep-flow"):
         prepare_shared_prefix_environment(
-            str(local), staging_mode="shared", build_paths=BuildPaths(root=tmp_path / "b")
+            str(local),
+            staging_mode="shared",
+            build_paths=BuildPaths(root=tmp_path / "b"),
         )
 
 
@@ -1231,7 +1249,9 @@ def test_shared_prefix_fails_before_submit_when_imports_fail(
 
     with pytest.raises(RuntimeError, match="failed worker import preflight"):
         prepare_shared_prefix_environment(
-            str(prefix), staging_mode="shared", build_paths=BuildPaths(root=tmp_path / "b")
+            str(prefix),
+            staging_mode="shared",
+            build_paths=BuildPaths(root=tmp_path / "b"),
         )
 
 
@@ -1247,9 +1267,7 @@ def test_shared_prefix_requires_shared_staging(tmp_path: Path) -> None:
 
 
 def test_pooled_cluster_worker_names_carry_the_name_prefix() -> None:
-    cluster = FakePooledCluster(
-        pools=_pool_config(), name_prefix="run-a-", start=False
-    )
+    cluster = FakePooledCluster(pools=_pool_config(), name_prefix="run-a-", start=False)
 
     assert sorted(cluster.worker_spec) == [
         "run-a-default-0",

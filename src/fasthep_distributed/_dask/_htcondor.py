@@ -350,7 +350,9 @@ def _htcondor_staged_execution_kwargs(
     validate_transfer_file_basenames(staging.transfer_files)
     job_directives: dict[str, str] = {}
     if staging.transfer_files:
-        transfer_files = ",".join(str(path.resolve()) for path in staging.transfer_files)
+        transfer_files = ",".join(
+            str(path.resolve()) for path in staging.transfer_files
+        )
         job_directives.update(
             {
                 "should_transfer_files": "YES",
@@ -516,7 +518,9 @@ def _worker_start_timeout(config: dict[str, Any]) -> float:
     try:
         timeout = float(raw)
     except (TypeError, ValueError) as exc:
-        raise ValueError("execution.config.worker_start_timeout must be numeric") from exc
+        raise ValueError(
+            "execution.config.worker_start_timeout must be numeric"
+        ) from exc
     if timeout <= 0:
         raise ValueError("execution.config.worker_start_timeout must be positive")
     return timeout
@@ -527,7 +531,9 @@ def _worker_shutdown_grace(config: dict[str, Any]) -> float:
     try:
         grace = float(raw)
     except (TypeError, ValueError) as exc:
-        raise ValueError("execution.config.worker_shutdown_grace must be numeric") from exc
+        raise ValueError(
+            "execution.config.worker_shutdown_grace must be numeric"
+        ) from exc
     if grace < 0:
         raise ValueError("execution.config.worker_shutdown_grace must not be negative")
     return grace

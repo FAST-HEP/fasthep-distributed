@@ -400,6 +400,8 @@ def test_check_output_files_shared_name_differs_between_calls(
     assert unique
     assert unique[0] not in [i["path"] for i in second["files"]]
     shared = {
-        item["sha256"] for item in first["files"] + second["files"] if "same" in item["path"]
+        item["sha256"]
+        for item in first["files"] + second["files"]
+        if "same" in item["path"]
     }
     assert len(shared) == 2
