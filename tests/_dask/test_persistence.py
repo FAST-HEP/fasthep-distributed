@@ -412,13 +412,13 @@ def test_summary_reports_reuse_for_every_partition(
 
 def test_a_plan_with_hooks_names_the_reason(tmp_path: Path) -> None:
     plan = _plan(tmp_path, mode="all", reuse=True)
-    plan.execution_hooks = [{"kind": "hep.dataset_context", "events": []}]
+    plan.hooks = [{"kind": "hep.dataset_context", "events": ["run.partition_start"]}]
     persistence = _common.PartitionPersistence(plan, outdir=str(tmp_path))
 
     assert [persistence.reuse(p, store=None) for p in plan.partitions] == [None, None]
 
     skipped = persistence.summary()["reuse"]["skipped"]
-    assert {s["reason"] for s in skipped} == {"execution_hooks"}
+    assert {s["reason"] for s in skipped} == {"hooks"}
     assert skipped[0]["detail"] == "hep.dataset_context"
 
 
