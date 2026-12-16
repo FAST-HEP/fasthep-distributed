@@ -22,6 +22,11 @@ from hepflow.build_layout import BuildPaths
 from hepflow.model.worker_environment import worker_environment_plan_from_execution
 from hepflow.utils import write_json
 
+from fasthep_distributed._dask._pixi import (
+    find_pixi,
+    pixi_missing_message,
+    require_packed_archive,
+)
 from fasthep_distributed.probe._worker import installed_package_records, vcs_state
 
 DISTRIBUTED_PREPARATION_PHASE = "Preparing distributed execution"
@@ -145,11 +150,14 @@ def pack_pixi_environment(
     *,
     environment: str,
 ) -> Path:
+    pixi = find_pixi()
+    if pixi is None:
+        raise RuntimeError(pixi_missing_message())
     output_file = output_file.resolve()
     output_file.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(
         [
-            "pixi",
+            pixi,
             "pack",
             "--environment",
             environment,
@@ -188,6 +196,7 @@ def prepare_worker_environment(
         archive_path = Path(spec.archive_path)
         if not archive_path.is_absolute():
             archive_path = build_paths.root / archive_path
+        require_packed_archive(archive_path, spec.environment)
         legacy = build_packed_env_worker_environment(
             PackedEnvEnvironmentSpec(
                 environment=spec.environment,
