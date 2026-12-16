@@ -21,12 +21,12 @@ from fasthep_distributed._dask._pooled import (
 from fasthep_distributed._dask._worker_env import (
     EditableDistribution,
     EditableSnapshot,
-    PackedPixiEnvironmentSpec,
+    PackedEnvEnvironmentSpec,
     PreparedWorkerEnvironment,
     WorkerCredential,
     build_editable_snapshot,
     build_htcondor_worker_environment_job_kwargs,
-    build_packed_pixi_worker_environment,
+    build_packed_env_worker_environment,
     discover_editable_distributions,
     installed_package_records,
     pack_relocatable_prefix,
@@ -219,24 +219,24 @@ def test_pooled_cluster_invalid_scale_count_errors() -> None:
         cluster.scale({"default": -1})
 
 
-def test_packed_pixi_environment_spec_serializes() -> None:
-    spec = PackedPixiEnvironmentSpec(
+def test_packed_env_environment_spec_serializes() -> None:
+    spec = PackedEnvEnvironmentSpec(
         environment="default",
         archive_path="debug/distributed/htcondor/env.sh",
         worker_env_dir="worker-env",
     )
 
     assert spec.to_dict() == {
-        "type": "packed-pixi",
+        "type": "packed-env",
         "environment": "default",
         "archive_path": "debug/distributed/htcondor/env.sh",
         "worker_env_dir": "worker-env",
     }
 
 
-def test_packed_pixi_worker_environment_describes_unpack() -> None:
-    env = build_packed_pixi_worker_environment(
-        PackedPixiEnvironmentSpec(
+def test_packed_env_worker_environment_describes_unpack() -> None:
+    env = build_packed_env_worker_environment(
+        PackedEnvEnvironmentSpec(
             environment="default",
             archive_path="debug/distributed/htcondor/env.sh",
             worker_env_dir="worker-env",
@@ -260,8 +260,8 @@ def test_htcondor_worker_environment_job_kwargs_include_transfer_directives(
         "out": tmp_path / "out",
         "err": tmp_path / "err",
     }
-    env = build_packed_pixi_worker_environment(
-        PackedPixiEnvironmentSpec(
+    env = build_packed_env_worker_environment(
+        PackedEnvEnvironmentSpec(
             environment="default",
             archive_path=str(tmp_path / "env.sh"),
             worker_env_dir="worker-env",
@@ -344,8 +344,8 @@ def test_htcondor_worker_environment_job_kwargs_include_x509_credential(
     proxy = tmp_path / "x509up_u12345"
     env_archive.write_text("env", encoding="utf-8")
     proxy.write_text("secret proxy bytes", encoding="utf-8")
-    env = build_packed_pixi_worker_environment(
-        PackedPixiEnvironmentSpec(
+    env = build_packed_env_worker_environment(
+        PackedEnvEnvironmentSpec(
             environment="default",
             archive_path=str(env_archive),
             worker_env_dir="worker-env",
@@ -387,8 +387,8 @@ def test_htcondor_worker_environment_transfer_basenames_must_be_unique(
     }
     first = tmp_path / "a" / "x509_proxy"
     second = tmp_path / "b" / "x509_proxy"
-    env = build_packed_pixi_worker_environment(
-        PackedPixiEnvironmentSpec(
+    env = build_packed_env_worker_environment(
+        PackedEnvEnvironmentSpec(
             environment="default",
             archive_path=str(first),
             worker_env_dir="worker-env",
@@ -604,7 +604,7 @@ def test_prepare_prefix_environment_creates_archive_bootstrap_and_manifest(
     prepared = prepare_worker_environment(
         {
             "environment": {
-                "type": "packed-pixi",
+                "type": "packed-env",
                 "mode": "prefix",
             }
         },
@@ -707,7 +707,7 @@ def test_transfer_prefix_environment_snapshots_multiple_editables(
     prepared = prepare_worker_environment(
         {
             "staging": {"mode": "transfer"},
-            "environment": {"type": "packed-pixi", "mode": "prefix"},
+            "environment": {"type": "packed-env", "mode": "prefix"},
         },
         build_paths=BuildPaths(root=tmp_path / "build"),
     )
@@ -782,7 +782,7 @@ def test_shared_prefix_environment_uses_shared_editable_paths_without_snapshot(
     )
 
     prepared = prepare_worker_environment(
-        {"environment": {"type": "packed-pixi", "mode": "prefix"}},
+        {"environment": {"type": "packed-env", "mode": "prefix"}},
         build_paths=BuildPaths(root=tmp_path / "build"),
     )
 
@@ -824,7 +824,7 @@ def test_transfer_prefix_environment_fails_before_submit_when_snapshot_fails(
         prepare_worker_environment(
             {
                 "staging": {"mode": "transfer"},
-                "environment": {"type": "packed-pixi", "mode": "prefix"},
+                "environment": {"type": "packed-env", "mode": "prefix"},
             },
             build_paths=BuildPaths(root=tmp_path / "build"),
         )
@@ -956,7 +956,7 @@ def test_shared_staging_transfers_no_files(
     prepared = prepare_worker_environment(
         {
             "environment": {
-                "type": "packed-pixi",
+                "type": "packed-env",
                 "mode": "prefix",
             }
         },
