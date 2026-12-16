@@ -12,6 +12,16 @@ stays empty.
 
 ## [Unreleased]
 
+## [2026.12.3] - 2026-12-16
+
+### Added
+
+- **dask**: Check for the packed archive before preparing a run (2026-12-16)
+
+### Changed
+
+- **Breaking**: **dask**: Rename the packed-pixi environment type to packed-env (2026-12-16)
+
 ## [2026.12.2] - 2026-12-16
 
 ### Added
