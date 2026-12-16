@@ -12,6 +12,12 @@ stays empty.
 
 ## [Unreleased]
 
+## [2026.12.2] - 2026-12-16
+
+### Added
+
+- **persistence**: Keep observe hook results across workers and reused partitions (2026-12-15)
+
 ## [2026.12.1] - 2026-12-11
 
 ### Added
