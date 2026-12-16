@@ -7,9 +7,9 @@ from distributed import Client
 
 from fasthep_distributed._dask._pooled import DaskPooledHTCondorCluster
 from fasthep_distributed._dask._worker_env import (
-    PackedPixiEnvironmentSpec,
+    PackedEnvEnvironmentSpec,
     build_htcondor_worker_environment_job_kwargs,
-    build_packed_pixi_worker_environment,
+    build_packed_env_worker_environment,
     pack_pixi_environment,
     x509_proxy_from_environment,
 )
@@ -48,8 +48,8 @@ def main() -> None:
             paths["root"] / PACKED_ENV_NAME,
             environment=args.environment,
         )
-        worker_env = build_packed_pixi_worker_environment(
-            PackedPixiEnvironmentSpec(
+        worker_env = build_packed_env_worker_environment(
+            PackedEnvEnvironmentSpec(
                 environment=args.environment,
                 archive_path=str(packed_env),
                 worker_env_dir=WORKER_ENV_DIR,

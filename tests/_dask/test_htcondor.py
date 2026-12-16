@@ -525,7 +525,7 @@ def test_htcondor_shared_environment_adds_no_transfer_inputs(
         "resources": {"default": {"cpus": 1, "memory": "4GB"}},
         "config": {"workers": 1},
         "environment": {
-            "type": "packed-pixi",
+            "type": "packed-env",
             "mode": "prefix",
         },
     }
@@ -607,7 +607,7 @@ def test_htcondor_prefix_environment_translates_prepared_environment(
         "config": {},
         "staging": {"mode": "transfer"},
         "environment": {
-            "type": "packed-pixi",
+            "type": "packed-env",
             "mode": "prefix",
         },
     }
@@ -908,7 +908,7 @@ def _htcondor_execution(*, staging: str = "shared") -> dict[str, Any]:
         "strategy": "htcondor",
         "resources": {"default": {"cpus": 1, "memory": "4GB"}},
         "config": {"workers": 1},
-        "environment": {"type": "packed-pixi", "mode": "prefix"},
+        "environment": {"type": "packed-env", "mode": "prefix"},
     }
     if staging != "shared":
         execution["staging"] = {"mode": staging}

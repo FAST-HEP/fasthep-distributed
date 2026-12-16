@@ -22,6 +22,11 @@ from hepflow.build_layout import BuildPaths
 from hepflow.model.worker_environment import worker_environment_plan_from_execution
 from hepflow.utils import write_json
 
+from fasthep_distributed._dask._pixi import (
+    find_pixi,
+    pixi_missing_message,
+    require_packed_archive,
+)
 from fasthep_distributed.probe._worker import installed_package_records, vcs_state
 
 DISTRIBUTED_PREPARATION_PHASE = "Preparing distributed execution"
@@ -31,11 +36,11 @@ _NODE_LOCAL_ROOTS = (Path("/tmp"), Path("/var/tmp"), Path("/dev/shm"))
 
 
 @dataclass(slots=True, frozen=True)
-class PackedPixiEnvironmentSpec:
+class PackedEnvEnvironmentSpec:
     environment: str
     archive_path: str
     worker_env_dir: str = "worker-env"
-    type: str = "packed-pixi"
+    type: str = "packed-env"
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -145,11 +150,14 @@ def pack_pixi_environment(
     *,
     environment: str,
 ) -> Path:
+    pixi = find_pixi()
+    if pixi is None:
+        raise RuntimeError(pixi_missing_message())
     output_file = output_file.resolve()
     output_file.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(
         [
-            "pixi",
+            pixi,
             "pack",
             "--environment",
             environment,
@@ -179,17 +187,18 @@ def prepare_worker_environment(
             build_paths=build_paths,
             progress=progress,
         )
-    if plan.type != "packed-pixi":
+    if plan.type != "packed-env":
         return None
     if plan.mode != "prefix":
-        spec = packed_pixi_environment_spec_from_execution(execution)
+        spec = packed_env_environment_spec_from_execution(execution)
         if spec is None:
             return None
         archive_path = Path(spec.archive_path)
         if not archive_path.is_absolute():
             archive_path = build_paths.root / archive_path
-        legacy = build_packed_pixi_worker_environment(
-            PackedPixiEnvironmentSpec(
+        require_packed_archive(archive_path, spec.environment)
+        legacy = build_packed_env_worker_environment(
+            PackedEnvEnvironmentSpec(
                 environment=spec.environment,
                 archive_path=str(archive_path),
                 worker_env_dir=spec.worker_env_dir,
@@ -282,7 +291,7 @@ def prepare_worker_environment(
     bootstrap_path.chmod(0o755)
 
     environment_manifest = {
-        "type": "packed-pixi",
+        "type": "packed-env",
         "mode": "prefix",
         "source": plan.source or "current",
         "resolved_prefix": str(prefix),
@@ -456,10 +465,10 @@ def _shared_prefix_bootstrap_commands(
 
 def resolve_pixi_prefix(source: str = "current") -> Path:
     if not source.strip():
-        raise ValueError("Pixi environment source must be non-empty")
+        raise ValueError("Environment source must be non-empty")
     if source.strip() != "current":
         raise ValueError(
-            "Packed Pixi prefix environments currently support only source='current'"
+            "Packed prefix environments currently support only source='current'"
         )
     prefix = Path(sys.prefix)
     if not prefix.exists():
@@ -550,7 +559,7 @@ def validate_packed_prefix_archive(
                 details = (exc.stderr or exc.stdout or "").strip()
             suffix = f": {details}" if details else ""
             raise RuntimeError(
-                "Packed Pixi prefix failed local unpack/import preflight"
+                "Packed prefix failed local unpack/import preflight"
                 f" for {imports}{suffix}"
             ) from exc
 
@@ -743,7 +752,7 @@ def pack_relocatable_prefix(prefix: Path, output_file: Path) -> Path:
         import conda_pack  # noqa: PLC0415
     except ModuleNotFoundError as exc:
         raise RuntimeError(
-            "Packed Pixi prefix environments require conda-pack in the submit environment"
+            "Packed prefix environments require conda-pack in the submit environment"
         ) from exc
     try:
         conda_pack.pack(
@@ -753,7 +762,7 @@ def pack_relocatable_prefix(prefix: Path, output_file: Path) -> Path:
             ignore_editable_packages=True,
         )
     except Exception as exc:
-        raise RuntimeError(f"Failed to pack Pixi prefix {prefix}: {exc}") from exc
+        raise RuntimeError(f"Failed to pack prefix {prefix}: {exc}") from exc
     return output_file
 
 
@@ -911,7 +920,7 @@ def write_bootstrap_script(
         "PY",
         "}",
         'ENV_ARCHIVE="${FASTHEP_ENV_ARCHIVE:-prefix.tar.gz}"',
-        "echo '[fasthep] extracting packed Pixi prefix'",
+        "echo '[fasthep] extracting packed prefix'",
         "mkdir -p worker-env",
         'fasthep_extract_archive "$ENV_ARCHIVE" worker-env',
         "echo '[fasthep] running conda-unpack'",
@@ -1060,8 +1069,8 @@ def _shell_quote(value: str) -> str:
     return "'" + value.replace("'", "'\"'\"'") + "'"
 
 
-def build_packed_pixi_worker_environment(
-    spec: PackedPixiEnvironmentSpec,
+def build_packed_env_worker_environment(
+    spec: PackedEnvEnvironmentSpec,
     *,
     credentials: list[WorkerCredential] | None = None,
 ) -> WorkerEnvironment:
@@ -1076,7 +1085,7 @@ def build_packed_pixi_worker_environment(
         prologue=[
             "set -e",
             *_credential_prologue_lines(credential_list),
-            "echo '[fasthep] extracting packed Pixi environment'",
+            "echo '[fasthep] extracting packed environment'",
             "pwd",
             "ls -la",
             f"chmod +x {archive_name}",
@@ -1154,20 +1163,20 @@ def x509_proxy_from_environment(
     )
 
 
-def packed_pixi_environment_spec_from_execution(
+def packed_env_environment_spec_from_execution(
     execution: Mapping[str, Any],
-) -> PackedPixiEnvironmentSpec | None:
+) -> PackedEnvEnvironmentSpec | None:
     plan = worker_environment_plan_from_execution(execution)
     if plan is None:
         return None
-    if plan.type != "packed-pixi":
+    if plan.type != "packed-env":
         return None
     if plan.mode == "prefix":
         raise NotImplementedError(
             "execution.environment mode 'prefix' is planned but runtime preparation "
             "is not implemented yet"
         )
-    return PackedPixiEnvironmentSpec(
+    return PackedEnvEnvironmentSpec(
         environment=plan.environment or "default",
         archive_path=plan.archive_path or "execution/worker-environments/env.sh",
         worker_env_dir=plan.worker_env_dir or "worker-env",
