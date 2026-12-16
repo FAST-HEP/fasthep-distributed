@@ -10,6 +10,7 @@ backends are not implemented here yet.
 :maxdepth: 2
 
 probe
+worker-environments
 development
 changelog
 ```
